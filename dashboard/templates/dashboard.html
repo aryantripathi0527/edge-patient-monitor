@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Patient Monitoring System</title>
+    <style>
+        :root {
+            --bg: #0a0e17;
+            --card: #111827;
+            --border: #1f2937;
+            --text: #e5e7eb;
+            --text-dim: #9ca3af;
+            --green: #10b981;
+            --yellow: #f59e0b;
+            --red: #ef4444;
+            --blue: #3b82f6;
+            --cyan: #06b6d4;
+            --purple: #8b5cf6;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+        }
+        .header {
+            background: var(--card);
+            border-bottom: 1px solid var(--border);
+            padding: 12px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .header h1 { font-size: 18px; font-weight: 600; }
+        .status-dot {
+            width: 8px; height: 8px; border-radius: 50%;
+            display: inline-block; margin-right: 8px;
+        }
+        .status-dot.connected { background: var(--green); animation: pulse 2s infinite; }
+        .status-dot.disconnected { background: var(--red); }
+        @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            padding: 16px 24px;
+        }
+        .vital-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 16px;
+            text-align: center;
+        }
+        .vital-card .label { font-size: 12px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 1px; }
+        .vital-card .value { font-size: 42px; font-weight: 700; margin: 8px 0; font-variant-numeric: tabular-nums; }
+        .vital-card .unit { font-size: 14px; color: var(--text-dim); }
+        .vital-card.warning { border-color: var(--yellow); }
+        .vital-card.critical { border-color: var(--red); animation: flash 1s infinite; }
+        @keyframes flash { 0%,100% { border-color: var(--red); } 50% { border-color: transparent; } }
+
+        .color-hr { color: var(--red); }
+        .color-spo2 { color: var(--cyan); }
+        .color-bp { color: var(--purple); }
+        .color-temp { color: var(--yellow); }
+        .color-rr { color: var(--green); }
+        .color-room { color: var(--blue); }
+
+        .ecg-section {
+            margin: 0 24px;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 16px;
+        }
+        .ecg-section h3 { font-size: 14px; color: var(--text-dim); margin-bottom: 8px; }
+        #ecgCanvas { width: 100%; height: 200px; }
+
+        .bottom-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            padding: 16px 24px;
+        }
+        @media (max-width: 768px) { .bottom-grid { grid-template-columns: 1fr; } }
+
+        .panel {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 16px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .panel h3 {
+            font-size: 14px; color: var(--text-dim);
+            text-transform: uppercase; letter-spacing: 1px;
+            margin-bottom: 12px;
+            position: sticky; top: 0;
+            background: var(--card); padding-bottom: 8px;
+        }
+
+        .alert-item {
+            padding: 8px 12px;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            font-size: 13px;
+            border-left: 3px solid;
+        }
+        .alert-item.critical { background: rgba(239,68,68,0.1); border-color: var(--red); }
+        .alert-item.warning { background: rgba(245,158,11,0.1); border-color: var(--yellow); }
+        .alert-item.advisory { background: rgba(59,130,246,0.1); border-color: var(--blue); }
+        .alert-time { font-size: 11px; color: var(--text-dim); }
+        .alert-med { font-size: 11px; color: var(--purple); margin-top: 4px; }
+
+        .med-form {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+        .med-form input, .med-form select {
+            background: var(--bg);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 8px;
+            border-radius: 6px;
+            font-size: 13px;
+        }
+        .med-form button {
+            grid-column: 1 / -1;
+            background: var(--blue);
+            color: white;
+            border: none;
+            padding: 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        .med-form button:hover { opacity: 0.9; }
+
+        .med-item {
+            padding: 6px 0;
+            border-bottom: 1px solid var(--border);
+            font-size: 13px;
+        }
+        .med-item:last-child { border-bottom: none; }
+
+        .dsp-badge {
+            font-size: 11px;
+            color: var(--green);
+            float: right;
+        }
+
+        .disclaimer {
+            text-align: center;
+            padding: 12px;
+            font-size: 11px;
+            color: var(--text-dim);
+            border-top: 1px solid var(--border);
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🏥 Patient Monitoring — Early Warning System</h1>
+        <div>
+            <span class="status-dot disconnected" id="statusDot"></span>
+            <span id="statusText" style="font-size:13px;color:var(--text-dim)">Connecting...</span>
+            <span style="margin-left:16px;font-size:13px;color:var(--text-dim)" id="patientLabel">Patient: —</span>
+        </div>
+    </div>
+
+    <div class="grid">
+        <div class="vital-card" id="card-hr">
+            <div class="label">Heart Rate</div>
+            <div class="value color-hr" id="val-hr">—</div>
+            <div class="unit">bpm</div>
+        </div>
+        <div class="vital-card" id="card-spo2">
+            <div class="label">SpO₂</div>
+            <div class="value color-spo2" id="val-spo2">—</div>
+            <div class="unit">%</div>
+        </div>
+        <div class="vital-card" id="card-bp">
+            <div class="label">Blood Pressure</div>
+            <div class="value color-bp" id="val-bp">—</div>
+            <div class="unit">mmHg</div>
+        </div>
+        <div class="vital-card" id="card-temp">
+            <div class="label">Body Temp</div>
+            <div class="value color-temp" id="val-temp">—</div>
+            <div class="unit">°C</div>
+        </div>
+        <div class="vital-card" id="card-rr">
+            <div class="label">Resp Rate</div>
+            <div class="value color-rr" id="val-rr">—</div>
+            <div class="unit">br/min</div>
+        </div>
+        <div class="vital-card" id="card-room">
+            <div class="label">Room Temp</div>
+            <div class="value color-room" id="val-room">—</div>
+            <div class="unit">°C</div>
+        </div>
+    </div>
+
+    <div class="ecg-section">
+        <h3>ECG Waveform (Filtered) <span class="dsp-badge" id="dspBadge"></span></h3>
+        <canvas id="ecgCanvas"></canvas>
+    </div>
+
+    <div class="bottom-grid">
+        <div class="panel">
+            <h3>🔔 Alerts</h3>
+            <div id="alertList"><div style="color:var(--text-dim);font-size:13px">No alerts yet</div></div>
+        </div>
+        <div class="panel">
+            <h3>💊 Medication Events</h3>
+            <div class="med-form">
+                <input type="text" id="medDrug" placeholder="Drug name">
+                <input type="text" id="medDosage" placeholder="Dosage (e.g. 500mg)">
+                <select id="medRoute">
+                    <option value="IV">IV</option>
+                    <option value="Oral">Oral</option>
+                    <option value="IM">IM</option>
+                    <option value="SC">SC</option>
+                    <option value="Topical">Topical</option>
+                    <option value="Inhaled">Inhaled</option>
+                </select>
+                <input type="text" id="medNotes" placeholder="Notes (optional)">
+                <button onclick="submitMedication()">Record Medication</button>
+            </div>
+            <div id="medList"></div>
+        </div>
+    </div>
+
+    <div class="disclaimer">
+        ⚠ Research prototype — decision support only, not a certified medical device.
+        Clinical judgment must guide all patient care decisions.
+    </div>
+
+    <script>
+        // --- WebSocket ---
+        let ws;
+        const ecgBuffer = [];
+        const ECG_BUFFER_MAX = 2000;
+        const alertsBuffer = [];
+
+        function connect() {
+            const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+            ws = new WebSocket(`${proto}://${location.host}/ws`);
+
+            ws.onopen = () => {
+                document.getElementById('statusDot').className = 'status-dot connected';
+                document.getElementById('statusText').textContent = 'Live';
+            };
+
+            ws.onclose = () => {
+                document.getElementById('statusDot').className = 'status-dot disconnected';
+                document.getElementById('statusText').textContent = 'Disconnected';
+                setTimeout(connect, 3000);
+            };
+
+            ws.onmessage = (e) => {
+                const data = JSON.parse(e.data);
+                if (data.type === 'vitals') updateVitals(data);
+            };
+        }
+
+        function updateVitals(d) {
+            document.getElementById('patientLabel').textContent = `Patient: ${d.patient_id}`;
+
+            // Update values
+            setVital('hr', d.heart_rate, '');
+            setVital('spo2', d.spo2, '');
+            setVital('bp', d.systolic_bp && d.diastolic_bp
+                ? `${Math.round(d.systolic_bp)}/${Math.round(d.diastolic_bp)}` : null, '');
+            setVital('temp', d.body_temperature, '');
+            setVital('rr', d.respiration_rate, '');
+            setVital('room', d.room_temperature, '');
+
+            // ECG
+            if (d.ecg_filtered) {
+                ecgBuffer.push(...d.ecg_filtered);
+                if (ecgBuffer.length > ECG_BUFFER_MAX)
+                    ecgBuffer.splice(0, ecgBuffer.length - ECG_BUFFER_MAX);
+                drawECG();
+            }
+
+            // DSP metrics
+            if (d.dsp_metrics) {
+                document.getElementById('dspBadge').textContent =
+                    `SNR +${d.dsp_metrics.snr_improvement_db}dB`;
+            }
+
+            // Alerts
+            if (d.alerts && d.alerts.length) {
+                d.alerts.forEach(a => {
+                    alertsBuffer.unshift(a);
+                    if (alertsBuffer.length > 50) alertsBuffer.pop();
+                });
+                renderAlerts();
+            }
+
+            // Check card warning states
+            checkThresholds(d);
+        }
+
+        function setVital(id, value, suffix) {
+            const el = document.getElementById(`val-${id}`);
+            if (value !== null && value !== undefined) {
+                el.textContent = typeof value === 'number' ? value.toFixed(1) : value;
+            }
+        }
+
+        function checkThresholds(d) {
+            // Simple visual feedback
+            setCardState('card-hr', d.heart_rate, 50, 120, 40, 150);
+            setCardState('card-spo2', d.spo2, 92, 101, 88, 101);
+            setCardState('card-temp', d.body_temperature, 36, 38, 35, 39.5);
+            setCardState('card-rr', d.respiration_rate, 10, 24, 8, 30);
+        }
+
+        function setCardState(cardId, val, wLow, wHigh, cLow, cHigh) {
+            const card = document.getElementById(cardId);
+            card.classList.remove('warning', 'critical');
+            if (val === null || val === undefined) return;
+            if (val <= cLow || val >= cHigh) card.classList.add('critical');
+            else if (val <= wLow || val >= wHigh) card.classList.add('warning');
+        }
+
+        // --- ECG Canvas ---
+        function drawECG() {
+            const canvas = document.getElementById('ecgCanvas');
+            const ctx = canvas.getContext('2d');
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = canvas.clientWidth * dpr;
+            canvas.height = canvas.clientHeight * dpr;
+            ctx.scale(dpr, dpr);
+            const W = canvas.clientWidth;
+            const H = canvas.clientHeight;
+
+            ctx.clearRect(0, 0, W, H);
+
+            // Grid
+            ctx.strokeStyle = '#1f2937';
+            ctx.lineWidth = 0.5;
+            for (let x = 0; x < W; x += 20) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+            for (let y = 0; y < H; y += 20) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+
+            if (ecgBuffer.length < 2) return;
+
+            // Draw ECG
+            const data = ecgBuffer.slice(-Math.min(ecgBuffer.length, W * 2));
+            const min = Math.min(...data);
+            const max = Math.max(...data);
+            const range = max - min || 1;
+
+            ctx.strokeStyle = '#10b981';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            for (let i = 0; i < data.length; i++) {
+                const x = (i / data.length) * W;
+                const y = H - ((data[i] - min) / range) * (H * 0.8) - H * 0.1;
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+        }
+
+        // --- Alerts ---
+        function renderAlerts() {
+            const container = document.getElementById('alertList');
+            container.innerHTML = alertsBuffer.map(a => {
+                const time = new Date(a.timestamp * 1000).toLocaleTimeString();
+                const medLine = a.medication_context
+                    ? `<div class="alert-med">💊 During: ${a.medication_context}</div>` : '';
+                return `<div class="alert-item ${a.priority}">
+                    <div>${a.message}</div>
+                    <div class="alert-time">${time}</div>
+                    ${medLine}
+                </div>`;
+            }).join('');
+        }
+
+        // --- Medication ---
+        async function submitMedication() {
+            const drug = document.getElementById('medDrug').value.trim();
+            const dosage = document.getElementById('medDosage').value.trim();
+            const route = document.getElementById('medRoute').value;
+            const notes = document.getElementById('medNotes').value.trim();
+
+            if (!drug || !dosage) { alert('Drug name and dosage are required'); return; }
+
+            const patientId = document.getElementById('patientLabel').textContent.split(': ')[1] || 'P001';
+            const resp = await fetch('/api/medication', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    patient_id: patientId,
+                    drug_name: drug,
+                    dosage: dosage,
+                    route: route,
+                    notes: notes,
+                }),
+            });
+
+            if (resp.ok) {
+                const data = await resp.json();
+                const time = new Date(data.medication.timestamp * 1000).toLocaleTimeString();
+                const item = document.createElement('div');
+                item.className = 'med-item';
+                item.innerHTML = `<strong>${drug}</strong> ${dosage} (${route}) — ${time}${notes ? ' — ' + notes : ''}`;
+                document.getElementById('medList').prepend(item);
+
+                // Clear form
+                document.getElementById('medDrug').value = '';
+                document.getElementById('medDosage').value = '';
+                document.getElementById('medNotes').value = '';
+            }
+        }
+
+        // --- Init ---
+        connect();
+        window.addEventListener('resize', drawECG);
+    </script>
+</body>
+</html>
